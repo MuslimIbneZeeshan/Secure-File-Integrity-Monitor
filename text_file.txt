@@ -1,1 +1,3 @@
 I have created this file for just testing purpose
+
+python -c "from database.db_manager import record_scan; print('Database connection successful!')"

@@ -3,6 +3,7 @@ import json
 import os
 
 from core.hashing import calculate_file_hash
+from database.db_manager import record_scan
 
 
 IGNORED_FILES = {
@@ -62,5 +63,8 @@ def verify_integrity():
         file.write("\n".join(results))
 
     print("\nReport saved successfully!")
+
+    # Save scan results in SQLite database
+    record_scan(results)
 
     return results
