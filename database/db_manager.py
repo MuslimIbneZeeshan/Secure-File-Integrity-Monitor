@@ -2,54 +2,49 @@
 import sqlite3
 from datetime import datetime
 
-
-DATABASE_PATH = "security.db"
+from core.paths import DATABASE_PATH
 
 
 def get_connection():
-    """Create and return a database connection."""
     return sqlite3.connect(DATABASE_PATH)
 
 
 def initialize_database():
     """Create database tables if they do not exist."""
 
-    connection = get_connection()
-    cursor = connection.cursor()
+    with get_connection() as connection:
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS scan_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            scan_time TEXT NOT NULL,
-            total_files INTEGER NOT NULL,
-            safe_count INTEGER NOT NULL,
-            modified_count INTEGER NOT NULL,
-            missing_count INTEGER NOT NULL,
-            new_count INTEGER NOT NULL
-        )
-    """)
+        cursor = connection.cursor()
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS security_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            event_time TEXT NOT NULL,
-            event_type TEXT NOT NULL,
-            file_name TEXT NOT NULL,
-            details TEXT
-        )
-    """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS scan_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_time TEXT NOT NULL,
+                total_files INTEGER NOT NULL,
+                safe_count INTEGER NOT NULL,
+                modified_count INTEGER NOT NULL,
+                missing_count INTEGER NOT NULL,
+                new_count INTEGER NOT NULL
+            )
+        """)
 
-    connection.commit()
-    connection.close()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS security_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_time TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                details TEXT
+            )
+        """)
 
     print("Database initialized successfully!")
-
+    print(f"Database location: {DATABASE_PATH}")
 
 
 def record_scan(results):
-    """Save integrity scan summary and security events."""
+    """Save scan summary and security events."""
 
-    # Ensure database tables exist before saving records
     initialize_database()
 
     counts = {
@@ -59,76 +54,80 @@ def record_scan(results):
         "NEW FILE": 0
     }
 
-    connection = get_connection()
-    cursor = connection.cursor()
-
     scan_time = datetime.now().isoformat(timespec="seconds")
 
-    for result in results:
-        event_type, _, file_name = result.partition(": ")
+    with get_connection() as connection:
 
-        if event_type in counts:
-            counts[event_type] += 1
+        cursor = connection.cursor()
 
-        if event_type in ("MODIFIED", "MISSING", "NEW FILE"):
-            cursor.execute("""
-                INSERT INTO security_events
-                (event_time, event_type, file_name, details)
-                VALUES (?, ?, ?, ?)
-            """, (scan_time, event_type, file_name, result))
+        for result in results:
 
-    cursor.execute("""
-        INSERT INTO scan_history
-        (scan_time, total_files, safe_count,
-         modified_count, missing_count, new_count)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (
-        scan_time,
-        sum(counts.values()),
-        counts["SAFE"],
-        counts["MODIFIED"],
-        counts["MISSING"],
-        counts["NEW FILE"]
-    ))
+            event_type, _, file_name = result.partition(": ")
 
-    connection.commit()
-    connection.close()
+            if event_type in counts:
+                counts[event_type] += 1
+
+            if event_type in ("MODIFIED", "MISSING", "NEW FILE"):
+
+                cursor.execute("""
+                    INSERT INTO security_events
+                    (event_time, event_type, file_name, details)
+                    VALUES (?, ?, ?, ?)
+                """, (
+                    scan_time,
+                    event_type,
+                    file_name,
+                    result
+                ))
+
+        cursor.execute("""
+            INSERT INTO scan_history
+            (
+                scan_time,
+                total_files,
+                safe_count,
+                modified_count,
+                missing_count,
+                new_count
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            scan_time,
+            sum(counts.values()),
+            counts["SAFE"],
+            counts["MODIFIED"],
+            counts["MISSING"],
+            counts["NEW FILE"]
+        ))
 
     print("Scan history saved successfully!")
 
 
-
 def get_recent_scans(limit=10):
-    """Retrieve recent integrity scans."""
 
-    connection = get_connection()
-    cursor = connection.cursor()
+    with get_connection() as connection:
 
-    cursor.execute("""
-        SELECT * FROM scan_history
-        ORDER BY id DESC
-        LIMIT ?
-    """, (limit,))
+        cursor = connection.cursor()
 
-    records = cursor.fetchall()
-    connection.close()
+        cursor.execute("""
+            SELECT * FROM scan_history
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,))
 
-    return records
+        return cursor.fetchall()
 
 
 def get_recent_events(limit=20):
-    """Retrieve recent security events."""
 
-    connection = get_connection()
-    cursor = connection.cursor()
+    with get_connection() as connection:
 
-    cursor.execute("""
-        SELECT * FROM security_events
-        ORDER BY id DESC
-        LIMIT ?
-    """, (limit,))
+        cursor = connection.cursor()
 
-    records = cursor.fetchall()
-    connection.close()
+        cursor.execute("""
+            SELECT * FROM security_events
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,))
 
-    return records
+        return cursor.fetchall()
