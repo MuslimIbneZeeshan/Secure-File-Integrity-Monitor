@@ -5,6 +5,9 @@ import json
 import tkinter as tk
 
 
+from core.hashing import calculate_file_hash
+
+
 def calculate_file_hash(file_path):
     sha256 = hashlib.sha256()
 
