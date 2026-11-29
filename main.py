@@ -3,24 +3,15 @@ import hashlib
 import os
 import json
 import tkinter as tk
+from tkinter import filedialog, messagebox
 
 
+from core.integrity_checker import verify_integrity
+from core.baseline import create_baseline
 from core.hashing import calculate_file_hash
 
 
-def calculate_file_hash(file_path):
-    sha256 = hashlib.sha256()
 
-    with open(file_path, "rb") as file:
-        while True:
-            data = file.read(4096)
-
-            if not data:
-                break
-
-            sha256.update(data)
-
-    return sha256.hexdigest()
 
 
 print("SHA-256 Hash Generator")
@@ -34,29 +25,7 @@ print("SHA-256 Hash Generator")
 # creating a baseline of file hashes for integrity monitoring
 
 
-def create_baseline(folder_path):
-    baseline = {}
 
-    ignored_files = [
-        "baseline.json",
-        "security_report.txt"
-    ]
-
-    for file_name in os.listdir(folder_path):
-        file_path = os.path.join(folder_path, file_name)
-
-        if (
-            os.path.isfile(file_path)
-            and file_name not in ignored_files
-        ):
-            file_hash = calculate_file_hash(file_path)
-            baseline[file_name] = file_hash
-
-    with open("baseline.json", "w") as file:
-        json.dump(baseline, file, indent=4)
-
-    print("Baseline created successfully!")
-    print(f"Total files recorded: {len(baseline)}")
 
 
 
@@ -65,54 +34,6 @@ def create_baseline(folder_path):
 # veifying the integrity of files against the baseline
 
 
-def verify_integrity():
-    with open("baseline.json", "r") as file:
-        baseline = json.load(file)
-
-    current_files = {}
-    results = []
-
-    ignored_files = [
-        "baseline.json",
-        "security_report.txt"
-    ]
-
-    for file_name in os.listdir("."):
-        file_path = os.path.join(".", file_name)
-
-        if os.path.isfile(file_path) and file_name not in ignored_files:
-            current_hash = calculate_file_hash(file_path)
-            current_files[file_name] = current_hash
-
-    for file_name, original_hash in baseline.items():
-
-        if file_name not in current_files:
-            result = f"MISSING: {file_name}"
-
-        elif current_files[file_name] != original_hash:
-            result = f"MODIFIED: {file_name}"
-
-        else:
-            result = f"SAFE: {file_name}"
-
-        results.append(result)
-
-    for file_name in current_files:
-
-        if file_name not in baseline:
-            results.append(f"NEW FILE: {file_name}")
-
-    print("\n--- File Integrity Report ---")
-
-    for result in results:
-        print(result)
-
-    with open("security_report.txt", "w") as file:
-        file.write("\n".join(results))
-
-    print("\nReport saved successfully!")
-
-    return results
 
 
 
